@@ -27,23 +27,23 @@
 #
 # User defined parameters:
 # Speech API key from google:
-#	$key
+#       $key
 #
 # Default language:
-#	$language
+#       $language
 #
 # Default timeout:
-#	$timeout (value in seconds of silence before recording is stopped)
+#       $timeout (value in seconds of silence before recording is stopped)
 #
 # Default interupt key:
-#	$intkey (can be any digit from 0 to 9 or # and *, or a combination of them)
+#       $intkey (can be any digit from 0 to 9 or # and *, or a combination of them)
 #
 # Sample rate:
-#	$samplerate (value in Hz. 0 for atuomatic detection per channel/call, 16000 for
+#       $samplerate (value in Hz. 0 for atuomatic detection per channel/call, 16000 for
 #   use with wideband codecs, 8000 for traditional codecs.
 #
 # Profanity filter:
-#	$pro_filter (0:disable, 1: remove profanities, 2: mask profanities)
+#       $pro_filter (0:disable, 1: remove profanities, 2: mask profanities)
 #
 # Encode voice using speex:
 #   $use_speex (0: disable, 1: enable) **_Highly experimental_**
@@ -51,7 +51,7 @@
 #   https://github.com/zaf/Speex-with-header-bytes
 #
 # SSL:
-#	$use_ssl (0: disable, 1: enable)
+#       $use_ssl (0: disable, 1: enable)
 #
 
 use warnings;
@@ -61,16 +61,18 @@ use File::Copy qw(move);
 use File::Temp qw(tempfile);
 use LWP::UserAgent;
 use JSON;
+use utf8;
+use Encode qw(encode);
 $| = 1;
 
 # ----------------------------- #
 #   User defined parameters:    #
 # ----------------------------- #
 # Speech API key                #
-my $key = "";
+my $key = "AIzaSyA6zOlUewejpokc0j70RpDncFACHBP5itg";
 
 # Default language              #
-my $language = "en-US";
+my $language = "fr-FR";
 
 # Default max silence timeout   #
 my $timeout = 2;
@@ -123,64 +125,64 @@ my $speex      = `/usr/bin/which speexenc`;
 # Store AGI input #
 ($AGI{arg_1}, $AGI{arg_2}, $AGI{arg_3}, $AGI{arg_4}) = @ARGV;
 while (<STDIN>) {
-	chomp;
-	last if (!length);
-	$AGI{$1} = $2 if (/^agi_(\w+)\:\s+(.*)$/);
+        chomp;
+        last if (!length);
+        $AGI{$1} = $2 if (/^agi_(\w+)\:\s+(.*)$/);
 }
 
 $name = " -- $AGI{request}:";
 
 # Reset variables. #
 %response = (
-	utterance  => -1,
-	confidence => -1,
+        utterance  => -1,
+        confidence => -1,
 );
 warn "$name Clearing channel variables.\n" if ($debug);
 foreach (keys %response) {
-	print "SET VARIABLE \"$_\" \"$response{$_}\"\n";
-	checkresponse();
+        print "SET VARIABLE \"$_\" \"$response{$_}\"\n";
+        checkresponse();
 }
 
 # Abort if key is missing or required programs not found. #
 if (!$key) {
-	print "VERBOSE \"API key is missing. Aborting.\" 3\n";
-	checkresponse();
-	die "$name API key is missing. Aborting.\n";
+        print "VERBOSE \"API key is missing. Aborting.\" 3\n";
+        checkresponse();
+        die "$name API key is missing. Aborting.\n";
 }
 if ($use_speex) {
-	die "$name speexenc is missing. Aborting.\n" if (!$speex);
-	chomp($speex);
-	warn "$name Found speexenc in: $speex\n" if ($debug);
+        die "$name speexenc is missing. Aborting.\n" if (!$speex);
+        chomp($speex);
+        warn "$name Found speexenc in: $speex\n" if ($debug);
 } else {
-	die "$name flac is missing. Aborting.\n" if (!$flac);
-	chomp($flac);
-	warn "$name Found flac in: $flac\n" if ($debug);
+        die "$name flac is missing. Aborting.\n" if (!$flac);
+        chomp($flac);
+        warn "$name Found flac in: $flac\n" if ($debug);
 }
 
 # Setting language, timeout, interrupt keys and BEEP indication #
 if (length($AGI{arg_1})) {
-	$language = $AGI{arg_1} if ($AGI{arg_1} =~ /^[a-z]{2}(-[a-zA-Z]{2,6})?$/);
+        $language = $AGI{arg_1} if ($AGI{arg_1} =~ /^[a-z]{2}(-[a-zA-Z]{2,6})?$/);
 }
 
 if (length($AGI{arg_2})) {
-	if ($AGI{arg_2} == -1) {
-		$silence = "";
-	} elsif ($AGI{arg_2} =~ /^\d+$/) {
-		$silence = "s=$AGI{arg_2}";
-	} else {
-		$silence = "s=$timeout";
-	}
+        if ($AGI{arg_2} == -1) {
+                $silence = "";
+        } elsif ($AGI{arg_2} =~ /^\d+$/) {
+                $silence = "s=$AGI{arg_2}";
+        } else {
+                $silence = "s=$timeout";
+        }
 } else {
-	$silence = "s=$timeout";
+        $silence = "s=$timeout";
 }
 
 if (length($AGI{arg_3})) {
-	$intkey = "0123456789#*" if ($AGI{arg_3} eq "any");
-	$intkey = $AGI{arg_3} if ($AGI{arg_3} =~ /^[0-9*#]+$/);
+        $intkey = "0123456789#*" if ($AGI{arg_3} eq "any");
+        $intkey = $AGI{arg_3} if ($AGI{arg_3} =~ /^[0-9*#]+$/);
 }
 
 if (length($AGI{arg_4})) {
-	$beep = "" if ($AGI{arg_4} eq "NOBEEP");
+        $beep = "" if ($AGI{arg_4} eq "NOBEEP");
 }
 
 # Answer channel if not already answered #
@@ -188,9 +190,9 @@ warn "$name Checking channel status.\n" if ($debug);
 print "CHANNEL STATUS\n";
 @result = checkresponse();
 if ($result[0] == 4) {
-	warn "$name Answering channel.\n" if ($debug);
-	print "ANSWER\n";
-	checkresponse();
+        warn "$name Answering channel.\n" if ($debug);
+        print "ANSWER\n";
+        checkresponse();
 }
 
 # Setting recording file format according to sample rate. #
@@ -204,11 +206,11 @@ else                         { ($format, $samplerate) =  ("sln", 8000); }
 
 # Initialise User angent #
 if ($use_ssl) {
-	$url = "https://" . $host;
-	$ua  = LWP::UserAgent->new(ssl_opts => {verify_hostname => 1});
+        $url = "https://" . $host;
+        $ua  = LWP::UserAgent->new(ssl_opts => {verify_hostname => 1});
 } else {
-	$url = "http://" . $host;
-	$ua  = LWP::UserAgent->new;
+        $url = "http://" . $host;
+        $ua  = LWP::UserAgent->new;
 }
 $language = uri_escape($language);
 $grammar  = uri_escape($grammar);
@@ -228,28 +230,28 @@ print "RECORD FILE $tmpname $format \"$intkey\" \"-1\" $beep \"$silence\"\n";
 die "$name Failed to record file, aborting...\n" if ($result[0] == -1);
 
 if ($debug) {
-	warn "$name Recording Format: $format, Rate: $samplerate Hz, ",
-		"Encoding format: ", ($use_speex) ? "speex" : "flac", "\n",
-		"$name Languge: $language, SSL: ", ($use_ssl) ? "yes, " : "no, ",
-		"$silence, Interrupt keys: $intkey\n";
+        warn "$name Recording Format: $format, Rate: $samplerate Hz, ",
+                "Encoding format: ", ($use_speex) ? "speex" : "flac", "\n",
+                "$name Languge: $language, SSL: ", ($use_ssl) ? "yes, " : "no, ",
+                "$silence, Interrupt keys: $intkey\n";
 }
 
 # Encode sound data #
 if ($use_speex) {
-	$filetype = "x-speex-with-header-byte";
-	$endian = (unpack("h*", pack("s", 1)) =~ /01/) ? "--be" : "--le";
-	# Encode file to speex. #
-	system($speex, "--vbr", "--rate", $samplerate, "--headerbyte", "--quiet", $endian,
-		"$tmpname.$format", "$tmpname.spx") == 0 or die "$name $speex failed: $?\n";
-	open($fh, "<", "$tmpname.spx") or die "Can't read file: $!";
+        $filetype = "x-speex-with-header-byte";
+        $endian = (unpack("h*", pack("s", 1)) =~ /01/) ? "--be" : "--le";
+        # Encode file to speex. #
+        system($speex, "--vbr", "--rate", $samplerate, "--headerbyte", "--quiet", $endian,
+                "$tmpname.$format", "$tmpname.spx") == 0 or die "$name $speex failed: $?\n";
+        open($fh, "<", "$tmpname.spx") or die "Can't read file: $!";
 } else {
-	$filetype = "x-flac";
-	$endian = (unpack("h*", pack("s", 1)) =~ /01/) ? "big" : "little";
-	# Encode file to flac. #
-	system($flac, $comp_level, "--totally-silent", "--channels=1", "--endian=$endian",
-		"--sign=signed", "--bps=16", "--force-raw-format", "--sample-rate=$samplerate",
-		"$tmpname.$format") == 0 or die "$name $flac failed: $?\n";
-	open($fh, "<", "$tmpname.flac") or die "Can't read file: $!";
+        $filetype = "x-flac";
+        $endian = (unpack("h*", pack("s", 1)) =~ /01/) ? "big" : "little";
+        # Encode file to flac. #
+        system($flac, $comp_level, "--totally-silent", "--channels=1", "--endian=$endian",
+                "--sign=signed", "--bps=16", "--force-raw-format", "--sample-rate=$samplerate",
+                "$tmpname.$format") == 0 or die "$name $flac failed: $?\n";
+        open($fh, "<", "$tmpname.flac") or die "Can't read file: $!";
 }
 
 $audio = do { local $/; <$fh> };
@@ -257,76 +259,76 @@ close($fh);
 
 # Send adio data for analysis #
 $uaresponse = $ua->post(
-	"$url",
-	Content_Type => "audio/$filetype; rate=$samplerate",
-	Content      => "$audio",
+        "$url",
+        Content_Type => "audio/$filetype; rate=$samplerate",
+        Content      => "$audio",
 );
 if (!$uaresponse->is_success) {
-	print "VERBOSE \"Unable to get recognition data.\" 3\n";
-	checkresponse();
-	die "$name Unable to get recognition data.\n";
+        print "VERBOSE \"Unable to get recognition data.\" 3\n";
+        checkresponse();
+        die "$name Unable to get recognition data.\n";
 }
 
 foreach (split(/\n/,$uaresponse->content)) {
-	my $jdata = decode_json($_);
-	for ( @{$jdata->{result}[0]->{alternative}} ) {
-		$response{utterance}  = $_->{transcript};
-		$response{confidence} = $_->{confidence};
-	}
+        my $jdata = decode_json($_);
+        for ( @{$jdata->{result}[0]->{alternative}} ) {
+                $response{utterance}  = encode('utf8', $_->{transcript});
+                $response{confidence} = $_->{confidence};
+        }
 }
 warn "$name The response was:\n", $uaresponse->content if ($debug);
 
 foreach (keys %response) {
-	warn "$name Setting variable: $_ = $response{$_}\n" if ($debug);
-	print "SET VARIABLE \"$_\" \"$response{$_}\"\n";
-	checkresponse();
+        warn "$name Setting variable: $_ = $response{$_}\n" if ($debug);
+        print "SET VARIABLE \"$_\" \"$response{$_}\"\n";
+        checkresponse();
 }
 exit;
 
 sub checkresponse {
-	my $input = <STDIN>;
-	my @values;
+        my $input = <STDIN>;
+        my @values;
 
-	chomp $input;
-	if ($input =~ /^200/) {
-		$input =~ /result=(-?\d+)\s?(.*)$/;
-		if (!length($1)) {
-			warn "$name Command failed: $input\n";
-			@values = (-1, -1);
-		} else {
-			warn "$name Command returned: $input\n" if ($debug);
-			@values = ("$1", "$2");
-		}
-	} else {
-		warn "$name Unexpected result: $input\n";
-		@values = (-1, -1);
-	}
-	return @values;
+        chomp $input;
+        if ($input =~ /^200/) {
+                $input =~ /result=(-?\d+)\s?(.*)$/;
+                if (!length($1)) {
+                        warn "$name Command failed: $input\n";
+                        @values = (-1, -1);
+                } else {
+                        warn "$name Command returned: $input\n" if ($debug);
+                        @values = ("$1", "$2");
+                }
+        } else {
+                warn "$name Unexpected result: $input\n";
+                @values = (-1, -1);
+        }
+        return @values;
 }
 
 sub detect_format {
 # Detect the sound format used #
-	my @format;
-	print "GET FULL VARIABLE \${CHANNEL(audionativeformat)}\n";
-	my @reply = checkresponse();
-	for ($reply[1]) {
-		if    (/(silk|sln)12/)                    { @format = ("sln12", 12000); }
-		elsif (/(speex|slin|silk)16|g722|siren7/) { @format = ("sln16", 16000); }
-		elsif (/(speex|slin|celt)32|siren14/)     { @format = ("sln32", 32000); }
-		elsif (/(celt|slin)44/)                   { @format = ("sln44", 44100); }
-		elsif (/(celt|slin)48/)                   { @format = ("sln48", 48000); }
-		else                                      { @format = ("sln",    8000); }
-	}
-	return @format;
+        my @format;
+        print "GET FULL VARIABLE \${CHANNEL(audionativeformat)}\n";
+        my @reply = checkresponse();
+        for ($reply[1]) {
+                if    (/(silk|sln)12/)                    { @format = ("sln12", 12000); }
+                elsif (/(speex|slin|silk)16|g722|siren7/) { @format = ("sln16", 16000); }
+                elsif (/(speex|slin|celt)32|siren14/)     { @format = ("sln32", 32000); }
+                elsif (/(celt|slin)44/)                   { @format = ("sln44", 44100); }
+                elsif (/(celt|slin)48/)                   { @format = ("sln48", 48000); }
+                else                                      { @format = ("sln",    8000); }
+        }
+        return @format;
 }
 
 sub int_handler {
-	die "$name Interrupt signal received, terminating...\n";
+        die "$name Interrupt signal received, terminating...\n";
 }
 
 END {
-	if ($tmpname) {
-		warn "$name Cleaning temp files.\n" if ($debug);
-		unlink glob "$tmpname.*";
-	}
+        if ($tmpname) {
+                warn "$name Cleaning temp files.\n" if ($debug);
+                unlink glob "$tmpname.*";
+        }
 }
