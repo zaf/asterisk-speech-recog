@@ -1,7 +1,7 @@
 #!/usr/bin/env perl
 
 #
-# Render speech to text using Google's Cloud Speech API.
+# Transcribe speech using the Google Cloud Speech-to-Text API.
 #
 # Copyright (C) 2011 - 2016, Lefteris Zafiris <zaf@fastmail.com>
 #
@@ -9,11 +9,10 @@
 # the GNU General Public License Version 2. See the COPYING file
 # at the top of the source tree.
 #
-# The script takes as input flac or wav files and returns the following values:
-# transcript : The recognized text string.
-# confidence : A value between 0 and 1 indicating how "confident" the recognition engine
-#  feels about the result. Values bigger than 0.95 usually mean that the
-#  resulted text is correct.
+# The script accepts FLAC or WAV files and returns the following values:
+# transcript : The recognized transcript.
+# confidence : The API's confidence estimate between 0 and 1, when provided.
+#     Higher values indicate greater estimated confidence.
 #
 
 use strict;
@@ -34,7 +33,7 @@ my $samplerate = 16000;
 my $language   = "en-US";
 my $output     = "detailed";
 my $results    = 1;
-my $pro_filter = "false";
+my $pro_filter = 0;
 my $error      = 0;
 
 getopts('k:l:o:r:n:fhq', \%options);
@@ -47,7 +46,7 @@ my %config = (
 	"encoding"         => "FLAC",
 	"sampleRateHertz"  => $samplerate,
 	"languageCode"     => $language,
-	"profanityFilter"  => $pro_filter,
+	"profanityFilter"  => \$pro_filter,
 	"maxAlternatives"  => $results,
 );
 
@@ -57,11 +56,11 @@ $ua->env_proxy;
 $ua->conn_cache(LWP::ConnCache->new());
 $ua->timeout(60);
 
-# send each sound file to Google and get the recognition results #
+# Send each sound file to Google and get recognition results #
 foreach my $file (@ARGV) {
 	my ($filename, $dir, $ext) = fileparse($file, qr/\.[^.]*/);
 	if ($ext ne ".flac" && $ext ne ".wav") {
-		say_msg("Unsupported file-type: $ext");
+		say_msg("Unsupported file type: $ext");
 		++$error;
 		next;
 	}
@@ -77,7 +76,7 @@ foreach my $file (@ARGV) {
 		$audio = do { local $/; <$fh> };
 		close($fh);
 	} else {
-		say_msg("Cant read file $file");
+		say_msg("Can't read file $file");
 		++$error;
 		next;
 	}
@@ -101,20 +100,26 @@ foreach my $file (@ARGV) {
 		next;
 	}
 	my $jdata = decode_json($response->content);
+	my $alternatives = $jdata->{"results"}[0]{"alternatives"};
+	if (!$alternatives || !@{$alternatives}) {
+		say_msg("No recognition results for file: $file");
+		++$error;
+		next;
+	}
 	if ($output eq "detailed") {
-		foreach (@{$jdata->{"results"}[0]->{"alternatives"}}) {
+		foreach (@{$alternatives}) {
 			printf "%-10s : %s\n", "transcript", $_->{"transcript"};
 			printf "%-10s : %s\n", "confidence", $_->{"confidence"} if $_->{"confidence"};
 		}
 	} elsif ($output eq "compact") {
-		print $_->{"transcript"}."\n" foreach (@{$jdata->{"results"}[0]->{"alternatives"}});
+		print $_->{"transcript"}."\n" foreach (@{$alternatives});
 	}
 }
 
 exit(($error) ? 1 : 0);
 
 sub parse_options {
-# Command line options parsing #
+# Parse command-line options #
 	if (defined $options{k}) {
 	# check API key #
 		$key = $options{k};
@@ -123,8 +128,8 @@ sub parse_options {
 		exit 1;
 	}
 	if (defined $options{l}) {
-	# check if language setting is valid #
-		if ($options{l} =~ /^[a-z]{2}(-[a-zA-Z]{2,6})?$/) {
+	# check for a BCP-47 language/script/region tag #
+		if ($options{l} =~ /^[a-z]{2,3}(?:-[a-z]{4})?(?:-(?:[a-z]{2}|\d{3}))?$/i) {
 			$language = $options{l};
 		} else {
 			say_msg("Invalid language setting. Using default.\n");
@@ -139,7 +144,7 @@ sub parse_options {
 		}
 	}
 	if (defined $options{n}) {
-	# set number or results #
+	# set maximum number of alternatives #
 		$results = $options{n} if ($options{n} =~ /\d+/);
 	}
 	if (defined $options{r}) {
@@ -147,13 +152,13 @@ sub parse_options {
 		$samplerate = $options{r} if ($options{r} =~ /\d+/);
 	}
 	# set profanity filter #
-	$pro_filter = "true" if (defined $options{f});
+	$pro_filter = 1 if (defined $options{f});
 
 	return;
 }
 
 sub encode_flac {
-# Encode file to flac and return the filename #
+# Encode file to FLAC and return the filename #
 	my $file   = shift;
 	my $tmpdir = "/tmp";
 	if (!$flac) {
@@ -186,19 +191,19 @@ sub say_msg {
 
 sub VERSION_MESSAGE {
 # Help message #
-	print "Speech recognition using Google Cloud Speech API.\n\n",
-		"Usage: $0 [options] [file(s)]\n\n",
+	print "Speech recognition using the Google Cloud Speech-to-Text API.\n\n",
+		"Usage: $0 [options] <file>...\n\n",
 		"Supported options:\n",
-		" -k <key>       specify the Speech API key\n",
-		" -l <lang>      specify the language to use (default 'en-US')\n",
+		" -k <key>       specify the Cloud Speech-to-Text API key\n",
+		" -l <lang>      specify the BCP-47 language (default 'en-US')\n",
 		" -o <type>      specify the type of output formatting\n",
 		"    detailed    print detailed output with info like confidence (default)\n",
-		"    compact     print only the transcripted string\n",
+		"    compact     print only the transcript\n",
 		"    raw         raw JSON output\n",
 		" -r <rate>      specify the audio sample rate in Hz (default 16000)\n",
-		" -n <number>    specify the maximum number of results (default 1)\n",
+		" -n <number>    specify the maximum number of alternatives (default 1)\n",
 		" -f             filter out profanities\n",
-		" -q             don't print any error messages or warnings\n",
+		" -q             suppress informational and error messages\n",
 		" -h             this help message\n\n";
 	exit(1);
 }

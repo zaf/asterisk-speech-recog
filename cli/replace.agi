@@ -1,7 +1,7 @@
 #!/usr/bin/env perl
 
 #
-# AGI script that replaces words by digits
+# AGI script that replaces number words with digits.
 #
 # Copyright (C) 2012 - 2014, Lefteris Zafiris <zaf@fastmail.com>
 #
@@ -28,31 +28,31 @@ while (<STDIN>) {
 
 my $name = " -- $AGI{request}:";
 
-# Reset variables. #
+# Reset the utt_num channel variable #
 warn "$name Clearing channel variable utt_num.\n" if ($debug);
 print "SET VARIABLE \"utt_num\" \"-1\"\n";
 checkresponse();
 
-# Replace words by digits
+# Replace complete number words with digits #
 for ($AGI{arg_1}) {
-	s/\s*one\s*/1/g;
-	s/\s*(two|to|too)\s*/2/g;
-	s/\s*(three|tree|free)\s*/3/g;
-	s/\s*(four|force)\s*/4/g;
-	s/\s*(five|fine)\s*/5/g;
-	s/\s*(six|sex)\s*/6/g;
-	s/\s*seven\s*/7/g;
-	s/\s*eight\s*/8/g;
-	s/\s*(nine|night|nite)\s*/9/g;
-	s/\s*ten\s*/10/g;
+	s/\bone\b/1/gi;
+	s/\b(two|to|too)\b/2/gi;
+	s/\b(three|tree|free)\b/3/gi;
+	s/\b(four|force)\b/4/gi;
+	s/\b(five|fine)\b/5/gi;
+	s/\b(six|sex)\b/6/gi;
+	s/\bseven\b/7/gi;
+	s/\beight\b/8/gi;
+	s/\b(nine|night|nite)\b/9/gi;
+	s/\bten\b/10/gi;
 
-	# add other words here as shown above
+	# Add other words here as shown above #
 
-	s/\s+//g; # Remove spaces
-	s/\D+//g; # Remove remaining non digit characters
+	s/\s+//g; # Remove spaces #
+	s/\D+//g; # Remove remaining non-digit characters #
 }
 
-# Set variable utt_num
+# Set the utt_num channel variable #
 if ($AGI{arg_1}) {
 	warn "$name Setting channel variable utt_num to $AGI{arg_1}.\n" if ($debug);
 	print "SET VARIABLE \"utt_num\" \"$AGI{arg_1}\"\n";
