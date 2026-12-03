@@ -1,182 +1,215 @@
-<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN"
-    "https://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
-
-<html xmlns="https://www.w3.org/1999/xhtml" xml:lang="en" lang="en">
+<!DOCTYPE html>
+<html lang="en">
 <head>
-  <meta name="generator" content="HTML Tidy for Linux/x86 (vers 25 March 2009), see www.w3.org" />
-  <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
-
-  <title>Speech recognition for Asterisk PBX</title>
-  <meta name="description" content=
-  "Asterisk AGI script for voice recognition using Cloud Speech API by Google." />
-  <style type="text/css">
-/*<![CDATA[*/
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Asterisk AGI and CLI speech recognition using the Google Cloud Speech-to-Text API.">
+  <title>Asterisk speech recognition with Google Cloud Speech-to-Text</title>
+  <style>
+    * { box-sizing: border-box; }
     body {
-      margin-top: 1.0em;
+      margin: 0;
       background-color: #f6772f;
-      font-family: Helvetica, Arial, FreeSans, san-serif;
-      color: #000000;
+      color: #111111;
+      font-family: Helvetica, Arial, sans-serif;
+      line-height: 1.5;
     }
     #container {
+      max-width: 780px;
       margin: 0 auto;
-      width: 750px;
+      padding: 1rem;
     }
-    h1 { font-size: 3.5em; color: #ffffff; margin-bottom: 3px; }
-    h1 .small { font-size: 0.4em; }
-    h1 a { text-decoration: none }
-    h2 { font-size: 1.5em; color: #ffffff; }
-    h3 { text-align: center; color: #ffffff; }
+    h1 { margin-bottom: 0.25rem; font-size: 2.8rem; color: #ffffff; }
+    h2 { margin-top: 2rem; font-size: 1.5rem; color: #ffffff; }
+    h3 { margin-bottom: 0.5rem; color: #ffffff; }
     a { color: #ffffff; }
-    .description { font-size: 1.2em; margin-bottom: 30px; margin-top: 30px; font-style: italic;}
-    .download { float: right; }
-    pre { background: #000; color: #fff; padding: 15px;}
-    hr { border: 0; width: 80%; border-bottom: 1px solid #aaa}
-    .footer { text-align:center; padding-top:30px; font-style: italic; }
-  /*]]>*/
-  </style>
-  <style type="text/css">
-/*<![CDATA[*/
-  img.c1 {position: absolute; top: 0; right: 0; border: 0;}
-  /*]]>*/
+    h1 a { text-decoration: none; }
+    .description { margin: 1.5rem 0; font-size: 1.2rem; font-style: italic; }
+    .downloads { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1.5rem; }
+    .downloads a {
+      padding: 0.4rem 0.7rem;
+      border-radius: 0.25rem;
+      background: #111111;
+      color: #ffffff;
+      text-decoration: none;
+    }
+    code { overflow-wrap: anywhere; }
+    pre {
+      overflow-x: auto;
+      padding: 1rem;
+      background: #111111;
+      color: #ffffff;
+    }
+    pre code { overflow-wrap: normal; }
+    dt { margin-top: 0.75rem; font-weight: bold; }
+    dd { margin-left: 1.5rem; }
+    .note { font-style: italic; }
+    .footer { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid #aaaaaa; text-align: center; }
+    @media (max-width: 600px) {
+      h1 { font-size: 2rem; }
+    }
   </style>
 </head>
-
 <body>
-  <a href="https://github.com/zaf/asterisk-speech-recog"><img class="c1" src=
-  "https://s3.amazonaws.com/github/ribbons/forkme_right_darkblue_121621.png" alt=
-  "Fork me on GitHub" /></a>
+  <main id="container">
+    <header>
+      <nav class="downloads" aria-label="Project downloads">
+        <a href="https://github.com/zaf/asterisk-speech-recog">Fork on GitHub</a>
+        <a href="https://github.com/zaf/asterisk-speech-recog/archive/refs/heads/master.zip">Download ZIP</a>
+        <a href="https://github.com/zaf/asterisk-speech-recog/archive/refs/heads/master.tar.gz">Download tar.gz</a>
+      </nav>
+      <h1><a href="https://github.com/zaf/asterisk-speech-recog">Speech recognition for Asterisk</a></h1>
+      <p class="description">AGI and command-line speech recognition using Google Cloud Speech-to-Text.</p>
+    </header>
 
-  <div id="container">
-    <div class="download">
-      <a href="https://github.com/zaf/asterisk-speech-recog/zipball/master"><img border="0" width=
-      "90" src="https://github.com/images/modules/download/zip.png" /></a> <a href=
-      "https://github.com/zaf/asterisk-speech-recog/tarball/master"><img border="0" width="90" src=
-      "https://github.com/images/modules/download/tar.png" /></a>
-    </div>
+    <section aria-labelledby="overview">
+      <h2 id="overview">Overview</h2>
+      <p>This tool uses the <a href="https://cloud.google.com/speech-to-text">Google Cloud Speech-to-Text API</a>
+      to transcribe speech. The AGI script returns the transcript to the Asterisk dialplan, while the CLI scripts
+      transcribe FLAC and WAV files. See the <a href="https://github.com/zaf/asterisk-speech-recog/blob/master/README">README</a>
+      for complete documentation.</p>
+    </section>
 
-    <h1><a href="https://github.com/zaf/asterisk-speech-recog">Speech recognition for
-    Asterisk</a></h1>
+    <section aria-labelledby="dependencies">
+      <h2 id="dependencies">Dependencies</h2>
+      <ul>
+        <li>Perl</li>
+        <li><code>LWP::UserAgent</code> and <code>LWP::ConnCache</code> (libwww-perl)</li>
+        <li><code>JSON</code></li>
+        <li><code>IO::Socket::SSL</code></li>
+        <li>FLAC (Free Lossless Audio Codec)</li>
+      </ul>
+      <p>The tiny variants use <code>HTTP::Tiny</code> and <code>JSON::Tiny</code> instead of
+      <code>LWP::UserAgent</code> and <code>JSON</code>.</p>
+    </section>
 
-    <div class="description">
-      Speech recognition script for Asterisk that uses Cloud Speech API by Google.
-    </div>
+    <section aria-labelledby="installation">
+      <h2 id="installation">Installation</h2>
+      <ol>
+        <li>Enable the <a href="https://console.cloud.google.com/apis/library/speech.googleapis.com">Cloud Speech-to-Text API</a>
+        in a Google Cloud project and create an API key.</li>
+        <li>Set <code>$key</code> in the AGI script you intend to install.</li>
+        <li>Copy the script to your Asterisk <code>agi-bin</code> directory, usually
+        <code>/var/lib/asterisk/agi-bin/</code>. Check <code>/etc/asterisk/asterisk.conf</code> to confirm the location.</li>
+      </ol>
+    </section>
 
-    <p>This AGI script makes use of Google's <a href=https://cloud.google.com/speech/>Cloud Speech API</a> in order to render speech to
-    text and return it back to the dialplan as an asterisk channel variable. See <a href=
-    "https://raw.github.com/zaf/asterisk-speech-recog/master/README">README</a> for a complete list
-    of supported languages.</p>
+    <section aria-labelledby="agi-usage">
+      <h2 id="agi-usage">AGI usage</h2>
+      <pre><code>agi(speech-recog.agi,[lang],[timeout],[intkey],[NOBEEP],[rtimeout],[speechContexts])</code></pre>
+      <dl>
+        <dt><code>lang</code></dt>
+        <dd>A BCP-47 language tag such as <code>en-US</code>, <code>fil-PH</code>, <code>cmn-Hans-CN</code>, or
+        <code>yue-Hant-HK</code>. See Google’s <a href="https://cloud.google.com/speech-to-text/docs/languages">current language list</a>.</dd>
+        <dt><code>timeout</code></dt>
+        <dd>Seconds of silence before recording stops. The default is 2 seconds; <code>-1</code> disables silence detection.</dd>
+        <dt><code>intkey</code></dt>
+        <dd>The key that interrupts recording. The default is <code>#</code>. Use <code>any</code> to accept all digits,
+        <code>#</code>, and <code>*</code>.</dd>
+        <dt><code>NOBEEP</code></dt>
+        <dd>Suppresses the beep that normally indicates the start of recording.</dd>
+        <dt><code>rtimeout</code></dt>
+        <dd>Absolute recording timeout in milliseconds. The default <code>-1</code> means no absolute timeout.</dd>
+        <dt><code>speechContexts</code></dt>
+        <dd>Comma-separated recognition hints in brackets, for example <code>[Agamemnon,Midas]</code>.</dd>
+      </dl>
+      <p>The script sets these channel variables:</p>
+      <ul>
+        <li><strong>utterance</strong>: the recognized transcript.</li>
+        <li><strong>confidence</strong>: the API’s confidence estimate between 0 and 1, when provided. Higher values
+        indicate greater estimated confidence.</li>
+      </ul>
+      <p>If no speech is recognized or an unexpected error occurs, both variables are set to <code>-1</code>.</p>
+      <p class="note">Recognition is synchronous. Google currently limits synchronous audio to about one minute and
+      local-file requests to 10 MB. See the <a href="https://cloud.google.com/speech-to-text/quotas">current quotas</a>.</p>
+    </section>
 
-    <h2>Dependencies</h2>
+    <section aria-labelledby="cli-usage">
+      <h2 id="cli-usage">Command-line usage</h2>
+      <pre><code>perl cli/speech-recog-cli.pl -k KEY [options] &lt;file&gt;...</code></pre>
+      <p>The CLI scripts accept FLAC and WAV files. WAV files are converted to FLAC automatically. The default sample
+      rate is 16000 Hz; use <code>-r</code> to specify a different actual sample rate. Run
+      <code>perl cli/speech-recog-cli.pl -h</code> for all options, including output formats, recognition alternatives,
+      language selection, and profanity filtering.</p>
+    </section>
 
-    <p>Perl: The Perl Programming Language<br />
-    perl-libwww: The World-Wide Web library for Perl<br />
-	perl-libjson: Module for manipulating JSON-formatted data<br />
-	IO-Socket-SSL: Perl module that implements an interface to SSL sockets<br />
-    flac: Free Lossless Audio Codec<br /></p>
-
-    <h2>Install</h2>
-
-    <p>To install copy speech-recog.agi to your agi-bin directory.<br />
-    Usually this is /var/lib/asterisk/agi-bin/<br />
-    To make sure check your /etc/asterisk/asterisk.conf file</p>
-
-    <h2>Usage</h2>
-
-    <p><b>agi(speech-recog.agi,[lang],[timeout],[intkey],[NOBEEP])</b>: Records from the current
-    channel until 3 seconds of silence are detected (setting the 'timeout' argument to -1 disables
-    the silence detection) or the interrupt key (# by default) is pressed. If NOBEEP is set, no
-    beep sound is played back to the user to indicate the start of the recording. The recorded
-    sound is send over to Google speech recognition service and the returned text string is
-    assigned as the value of the channel variable 'utterance'.<br />
-    The scripts sets the following channel variables:<br />
-    <b>utterance:</b> The transcripted text string.<br />
-    <b>confidence:</b> A value between 0 and 1 indicating the probability of a correct
-    recognition.Values bigger than 0.90 usually mean that the resulted text is correct.</p>
-
-    <p>Asterisk dialplan examples:<br />
-    In these examples <a href="https://zaf.github.com/asterisk-googletts/">googletts.agi</a> script
-    is used for speech synthesis:<br /></p>
-    <pre>
-;;Simple speech recognition
-exten =&gt; 1234,1,Answer()
+    <section aria-labelledby="examples">
+      <h2 id="examples">Asterisk dialplan examples</h2>
+      <h3>Simple speech recognition</h3>
+      <pre><code>exten =&gt; 1234,1,Answer()
 exten =&gt; 1234,n,agi(speech-recog.agi,en-US)
 exten =&gt; 1234,n,Verbose(1,The text you just said is: ${utterance})
-exten =&gt; 1234,n,Verbose(1,The probability to be right is: ${confidence})
-exten =&gt; 1234,n,Hangup()
+exten =&gt; 1234,n,Verbose(1,Recognition confidence: ${confidence})
+exten =&gt; 1234,n,Hangup()</code></pre>
 
-</pre>
-    <pre>
-;;Speech recognition demo:
-exten =&gt; 1235,1,Answer()
+      <h3>Speech recognition with text-to-speech playback</h3>
+      <p>This example uses <a href="https://zaf.github.io/asterisk-googletts/"><code>googletts.agi</code></a>
+      for speech synthesis.</p>
+      <pre><code>exten =&gt; 1235,1,Answer()
 exten =&gt; 1235,n,agi(googletts.agi,"Say something in English, when done press the pound key.",en)
 exten =&gt; 1235,n(record),agi(speech-recog.agi,en-US)
-exten =&gt; 1235,n,Verbose(1,Script returned: ${confidence} , ${utterance})
-
-;Check the probability of a successful recognition:
-exten =&gt; 1235,n(success),GotoIf($["${confidence}" &gt; "0.8"]?playback:retry)
-
-;Playback the text:
+exten =&gt; 1235,n,Verbose(1,Script returned: ${confidence}, ${utterance})
+exten =&gt; 1235,n,GotoIf($["${confidence}" &gt; "0.8"]?playback:retry)
 exten =&gt; 1235,n(playback),agi(googletts.agi,"The text you just said was...",en)
 exten =&gt; 1235,n,agi(googletts.agi,"${utterance}",en)
 exten =&gt; 1235,n,goto(end)
-
-;Retry in case speech recognition wasn't successful:
 exten =&gt; 1235,n(retry),agi(googletts.agi,"Can you please repeat more clearly?",en)
 exten =&gt; 1235,n,goto(record)
-
 exten =&gt; 1235,n(fail),agi(googletts.agi,"Failed to get speech data.",en)
-exten =&gt; 1235,n(end),Hangup()
+exten =&gt; 1235,n(end),Hangup()</code></pre>
 
-</pre>
-    <pre>
-;;Voice dialing example
-exten =&gt; 1236,1,Answer()
+      <h3>Voice dialing</h3>
+      <pre><code>exten =&gt; 1236,1,Answer()
 exten =&gt; 1236,n,agi(googletts.agi,"Please say the number you want to dial.",en)
 exten =&gt; 1236,n(record),agi(speech-recog.agi,en-US)
 exten =&gt; 1236,n,GotoIf($["${confidence}" &gt; "0.8"]?success:retry)
-
 exten =&gt; 1236,n(success),goto(${utterance},1)
-
 exten =&gt; 1236,n(retry),agi(googletts.agi,"Can you please repeat?",en)
-exten =&gt; 1236,n,goto(record)
+exten =&gt; 1236,n,goto(record)</code></pre>
+    </section>
 
-</pre>
+    <section aria-labelledby="tiny">
+      <h2 id="tiny">Tiny version</h2>
+      <p>The <code>-tiny</code> scripts use <code>HTTP::Tiny</code> and <code>JSON::Tiny</code> to reduce dependencies
+      and startup overhead on embedded systems such as Raspberry Pi. They expose the same AGI and CLI arguments and
+      can replace the normal scripts. Install <code>HTTP::Tiny</code> and <code>JSON::Tiny</code> before using them.</p>
+    </section>
 
-    <h2>License</h2>
+    <section aria-labelledby="security">
+      <h2 id="security">Security considerations</h2>
+      <p>The script sends recorded voice data to Google and receives recognized text. TLS encrypts traffic between
+      the PBX and Google. Voice data is processed by Google; review the
+      <a href="https://cloud.google.com/speech-to-text/docs">Cloud Speech-to-Text documentation</a> and applicable
+      privacy terms before use.</p>
+    </section>
 
-    <p>The speech-recog script for asterisk is distributed under the GNU General Public License
-    v2.</p>
+    <section aria-labelledby="license">
+      <h2 id="license">License</h2>
+      <p>The speech-recog script for Asterisk is distributed under the
+      <a href="https://github.com/zaf/asterisk-speech-recog/blob/master/COPYING">GNU General Public License v2</a>.</p>
+    </section>
 
-    <h2>Authors</h2>
+    <section aria-labelledby="source">
+      <h2 id="source">Get the source</h2>
+      <p>Clone the project with <a href="https://git-scm.com">Git</a>:</p>
+      <pre><code>git clone https://github.com/zaf/asterisk-speech-recog.git</code></pre>
+    </section>
 
-    <p><a href="https://github.com/zaf">Lefteris Zafiris</a> (zaf@fastmail.com)<br /></p>
+    <section aria-labelledby="related">
+      <h2 id="related">Related projects</h2>
+      <ul>
+        <li><a href="https://zaf.github.io/asterisk-googletts/">GoogleTTS text-to-speech script for Asterisk</a></li>
+        <li><a href="https://zaf.github.io/asterisk-googletranslate/">Text translation using Google Translate for Asterisk</a></li>
+        <li><a href="https://zaf.github.io/asterisk-mstts/">Speech synthesis using Microsoft Translator for Asterisk</a></li>
+        <li><a href="https://zaf.github.io/Asterisk-Flite/">Asterisk Flite text-to-speech module</a></li>
+        <li><a href="https://zaf.github.io/Asterisk-eSpeak/">Asterisk eSpeak text-to-speech module</a></li>
+      </ul>
+    </section>
 
-    <h2>Download</h2>
-
-    <p>Development snapshots are available in either <a href=
-    "https://github.com/zaf/asterisk-speech-recog/zipball/master">zip</a> or <a href=
-    "https://github.com/zaf/asterisk-speech-recog/tarball/master">tar</a> formats.</p>
-
-    <p>You can also clone the project with <a href="https://git-scm.com">Git</a> by running:</p>
-<pre>
-$ git clone git://github.com/zaf/asterisk-speech-recog
-</pre>
-
-    <h2>Links</h2>
-
-    <p><a href="https://zaf.github.com/asterisk-googletts/">GoogleTTS text to speech script for
-    asterisk</a><br />
-	<a href="https://zaf.github.com/asterisk-googletranslate/">Text translation using Google Translate
-    API for Asterisk</a><br />
-    <a href="https://zaf.github.com/asterisk-mstts/">Speech synthesis using Microsoft Translator
-    API for Asterisk</a><br />
-    <a href="https://zaf.github.com/Asterisk-Flite/">Asterisk Flite text to speech module</a><br />
-    <a href="https://zaf.github.com/Asterisk-eSpeak/">Asterisk e-Speak text to speech module</a></p>
-
-    <div class="footer">
-      get the source code on GitHub : <a href=
-      "https://github.com/zaf/asterisk-speech-recog">zaf/asterisk-speech-recog</a>
-    </div>
-  </div>
+    <footer class="footer">
+      Developed by <a href="https://github.com/zaf">Lefteris Zafiris</a> ·
+      <a href="https://github.com/zaf/asterisk-speech-recog">Source code on GitHub</a>
+    </footer>
+  </main>
 </body>
 </html>
